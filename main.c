@@ -62,7 +62,7 @@
 
 // economia (mexa aqui pra balancear o jogo)
 #define MOEDAS_INICIAIS 10
-#define MOEDAS_POR_CLIQUE 2          // quanto o botão de clique dá
+#define MOEDAS_POR_CLIQUE 1          // quanto o botão de clique dá
 #define MOEDAS_POR_ABATE 5           // quanto cada inimigo morto dá
 #define MAX_GERADORES 20             // limite do vetor (na prática o limite é a quantidade de "3" no mapa)
 #define CUSTO_INICIAL_GERADOR 20
