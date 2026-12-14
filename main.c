@@ -67,7 +67,7 @@
 #define CUSTO_INICIAL_UP_CLIQUE 20   // preço inicial do gerador que aumenta moedas por clique
 #define MULT_GANHO_UP_CLIQUE 1.8f
 #define MULT_CUSTO_UP_CLIQUE 1.5f    // a cada compra o próximo upgrade de clique custa isso vezes mais
-#define MOEDAS_POR_ABATE 25          // quanto cada inimigo morto dá
+#define MOEDAS_POR_ABATE 100         // quanto cada inimigo morto dá
 #define MAX_GERADORES 50             // máximo de locais de gerador no mapa
 #define CUSTO_INICIAL_GERADOR 80
 #define RENDA_GERADOR 3.0f           // moedas por segundo que cada gerador dá
@@ -211,7 +211,7 @@ char mapaAtual[64] = "";         // guarda o nome do arquivo de mapa carregado a
 //+++++++++++++
 
 Inimigo inimigos[MAX_INIMIGOS];
-int criados = 0;                 // quantos inimigos já nasceram (não é quantos estão vivos)
+int criados = 0;                 // quantas posições do vetor de inimigos já foram usadas
 
 TipoInimigo tiposInimigo[TIPOS_INIMIGOS];
 EfeitoMorte efeitosMorte[MAX_EFEITOS];
@@ -498,15 +498,16 @@ void carregarGeradores(void) {
         geradoresComprados = totalGeradores;
 }
 
-// escolhe o arquivo do mapa conforme a fase:
-// fase 1 até 3 -> mapa.txt | até 6 -> mapa2.txt | a partir daí -> mapa3.txt
+// escolhe o arquivo do mapa conforme a fase (se mapa2.txt ou mapa3.txt não existirem, usa mapa.txt)
 void obterArquivoMapaFase(int faseAtual, char *destino) {
     if (faseAtual <= 3)
         strcpy(destino, "mapa.txt");
-    else if (faseAtual <= 6)
+    else if (faseAtual <= 6 && FileExists("mapa2.txt"))
         strcpy(destino, "mapa2.txt");
-    else
+    else if (faseAtual > 6 && FileExists("mapa3.txt"))
         strcpy(destino, "mapa3.txt");
+    else
+        strcpy(destino, "mapa.txt");
 }
 
 // diminui o tamanho dos quadradinhos se o mapa for grande demais pra caber na tela
@@ -625,24 +626,39 @@ int sorteiaTipo(void) {
     return disponiveis[GetRandomValue(0, quantidade - 1)]; //Raylib tira um aleatorio ai
 }
 
-// faz nascer o próximo inimigo na entrada do caminho (sem limite por fase)
+// faz nascer o próximo inimigo na entrada do caminho (reaproveitando posições de quem já morreu)
 void criarInimigo(void) {
-    if (criados >= MAX_INIMIGOS || entradaX == -1 || entradaY == -1)
+    if (entradaX == -1 || entradaY == -1)
         return;
+
+    // procura um espaço livre no vetor (de algum inimigo que já morreu ou entrou no castelo)
+    int indice = -1;
+    for (int i = 0; i < criados; i++) {
+        if (!inimigos[i].ativo) {
+            indice = i;
+            break;
+        }
+    }
+
+    // se todos os já criados ainda estão vivos, pega a próxima posição nova do vetor
+    if (indice == -1) {
+        if (criados >= MAX_INIMIGOS)
+            return;
+        indice = criados;
+        criados++;
+    }
 
     int tipo = sorteiaTipo();
 
-    inimigos[criados].x = entradaX;
-    inimigos[criados].y = entradaY;
-    inimigos[criados].anteriorX = -1; // -1 porque acabou de nascer e ainda não veio de lugar nenhum
-    inimigos[criados].anteriorY = -1;
-    inimigos[criados].passos = 0;
-    inimigos[criados].tipo = tipo;
-    inimigos[criados].vida = (int)ceilf(vidaDaFase(fase) * tiposInimigo[tipo].multiplicador_de_vida);
-    inimigos[criados].tempoMovimento = 0;
-    inimigos[criados].ativo = true;
-
-    criados++;
+    inimigos[indice].x = entradaX;
+    inimigos[indice].y = entradaY;
+    inimigos[indice].anteriorX = -1; // -1 porque acabou de nascer e ainda não veio de lugar nenhum
+    inimigos[indice].anteriorY = -1;
+    inimigos[indice].passos = 0;
+    inimigos[indice].tipo = tipo;
+    inimigos[indice].vida = (int)ceilf(vidaDaFase(fase) * tiposInimigo[tipo].multiplicador_de_vida);
+    inimigos[indice].tempoMovimento = 0;
+    inimigos[indice].ativo = true;
 }
 
 // anda uma graminha com cada inimigo vivo; fica mais rápido a cada fase (+15% por fase)
@@ -729,11 +745,11 @@ bool temInimigoEm(int x, int y) {
 
 //Declara quais sao os tipos de inimigos
 void monstruarioTiposInimigos(void) {
-                                         // simbolo  cor         vida base  velo base  grana                 libera  variante
-    tiposInimigo[0] = (TipoInimigo) { "♘", RED,        1.0f, 0.30f, MOEDAS_POR_ABATE,     1, 50 }; // Cavalo (Normal)
-    tiposInimigo[1] = (TipoInimigo) { "♙", ORANGE,     0.5f, 0.18f, MOEDAS_POR_ABATE,     2, 36 }; // Peao (rapido)
-    tiposInimigo[2] = (TipoInimigo) { "♚", MAROON,     3.0f, 0.62f, MOEDAS_POR_ABATE * 2, 4, 58 }; // Rei (tank)
-    tiposInimigo[3] = (TipoInimigo) { "♥", DARKPURPLE, 5.0f, 0.82f, MOEDAS_POR_ABATE * 4, 7, 58 }; // Copas_Queen (Boss)
+                                         // simbolo  cor         vida base  velo base  grana             libera  variante
+    tiposInimigo[0] = (TipoInimigo) { "♘", RED,        1.0f, 0.30f, MOEDAS_POR_ABATE, 1, 50 }; // Cavalo (Normal)
+    tiposInimigo[1] = (TipoInimigo) { "♙", ORANGE,     0.5f, 0.18f, MOEDAS_POR_ABATE, 2, 36 }; // Peao (rapido)
+    tiposInimigo[2] = (TipoInimigo) { "♚", MAROON,     3.0f, 0.62f, MOEDAS_POR_ABATE, 4, 58 }; // Rei (tank)
+    tiposInimigo[3] = (TipoInimigo) { "♥", DARKPURPLE, 5.0f, 0.82f, MOEDAS_POR_ABATE, 7, 58 }; // Copas_Queen (Boss)
 }
 
 // abre uma animação de explosão onde o ataque acertou
@@ -1397,8 +1413,9 @@ void desenharBotoesEvoluir(void) {
     int y2 = PAINEL_FIM - linhas * ALTURA_LINHA;
     int y1 = y2 - linhas * ALTURA_LINHA - espacoEntre;
 
+    // mede 10 caracteres juntos pra já incluir o espaçamento entre letras e não invadir o painel direito
     int espacoDisponivel = (PAINEL_X - 25) - ORIGEM_X;
-    int larguraChars = espacoDisponivel / medirTexto("=", FONT_MENU);
+    int larguraChars = (espacoDisponivel * 10) / (medirTexto("==========", FONT_MENU) + 1);
     if (larguraChars > 127)
         larguraChars = 127;
 
@@ -1630,10 +1647,10 @@ void desenharJogo(void) {
     // aviso logo acima dos botões inferiores enquanto o jogador escolhe no mapa
     int yAviso = PAINEL_FIM - 2 * (3 * ALTURA_LINHA) - 6 - ALTURA_LINHA - 4;
     if (modoCompra == 0) {
-        desenharTexto("Escolha um terreno livre para a torre (ESC ou botão direito cancela)",
+        desenharTexto("Clique num terreno livre para a torre (ESC ou dir. cancela)",
                       ORIGEM_X, yAviso, FONT_MENU, SKYBLUE);
     } else if (modoCompra == 1 || modoCompra == 2) {
-        desenharTexto(TextFormat("Clique em uma torre %s para evoluir (ESC ou botão direito cancela)", tiposTorre[modoCompra - 1].simbolo),
+        desenharTexto(TextFormat("Clique numa torre %s para evoluir (ESC ou dir. cancela)", tiposTorre[modoCompra - 1].simbolo),
                       ORIGEM_X, yAviso, FONT_MENU, tiposTorre[modoCompra].corTorre);
     }
 
@@ -1835,7 +1852,7 @@ void atualizarJogo(float delta) {
     // controla o cronômetro pra nascer um novo inimigo (fica mais rápido conforme a fase sobe, até o mínimo de 1.2s)
     float intervaloSpawn = fmaxf(1.2f, INTERVALO_CRIACAO - (fase - 1) * 0.40f);
     tempoCriacao += delta;
-    if (tempoCriacao >= intervaloSpawn && criados < MAX_INIMIGOS) {
+    if (tempoCriacao >= intervaloSpawn) {
         criarInimigo();
         tempoCriacao = 0;
     }
