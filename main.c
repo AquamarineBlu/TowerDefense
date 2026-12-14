@@ -17,7 +17,7 @@
 //geral
 #define FASE 1
 
-// espaçamento do mapa
+// espaçamento do mapa (tamanho em pixels de cada quadradinho)
 #define ESPAC_MAPA 26
 
 // onde começa o mapa
@@ -91,25 +91,25 @@
 
 
 typedef struct {
-    int x;
-    int y;
-    int antX; // graminha de onde acabou de vir (pra não voltar à toa e saber virar nos becos sem saída)
-    int antY;
-    int passos; // quantos passos já andou (ajuda a torre a mirar em quem está mais avançado)
+    int x;                        // coluna atual do inimigo no mapa
+    int y;                        // linha atual do inimigo no mapa
+    int anteriorX;                // graminha de onde acabou de vir (pra não voltar à toa e saber virar nos becos sem saída)
+    int anteriorY;
+    int passos;                   // quantos passos já andou (ajuda a torre a mirar em quem está mais avançado)
     int vida;
-    int tipo; // indice na tabela de inimigos
-    float intervalo_movimento; // movimento propio desse inimigo
-    bool ativo;
+    int tipo;                     // indice na tabela de inimigos
+    float tempoMovimento;         // cronômetro próprio desse inimigo pra saber quando dar o próximo passo
+    bool ativo;                   // true = vivo no mapa | false = morreu ou já entrou no castelo
 } Inimigo;
 
 typedef struct {
     const char *simbolo;
     Color cor;
     float multiplicador_de_vida; // Multiplica isso pela vida da fase
-    float intervalo_mov; //tempo p andar
-    int recompensa; //Grana quando morre
-    int desbloqueia_em; //quando comeca a aparecer
-    int variante; // tamanho extra somado ao FONT_MAP
+    float intervalo_mov;         // tempo p andar
+    int recompensa;              // Grana quando morre
+    int desbloqueia_em;          // quando comeca a aparecer
+    int variante;                // tamanho extra somado ao FONT_MAP
 } TipoInimigo;
 
 // animação de explosão quando o ataque da torre acerta
@@ -117,7 +117,7 @@ typedef struct {
     int x;
     int y;
     int tipo;     // qual torre atirou (define os 4 símbolos e a cor da explosão)
-    float tempo;
+    float tempo;  // quanto tempo já ficou no símbolo atual
     int passo;    // qual símbolo da sequência está aparecendo agora
     bool ativo;
 } EfeitoMorte;
@@ -131,14 +131,14 @@ typedef struct {
 typedef struct {
     const char *simbolo;
     const char *simboloTiro;
-    const char *explosao[4];
+    const char *explosao[4]; // os 4 símbolos da animação de explosão
     Color corTorre;
     Color corTiro;
     Color corExplosao;
-    float alcance;
+    float alcance;           // distância máxima em blocos que a torre alcança
     int dano;
-    float intervaloAtaque;
-    int variante; // tamanho extra somado ao FONT_MAP
+    float intervaloAtaque;   // tempo de espera entre um tiro e outro
+    int variante;            // tamanho extra somado ao FONT_MAP
 } TipoTorre;
 
 // uma torre construída no mapa
@@ -150,7 +150,7 @@ typedef struct {
 } Torre;
 
 typedef struct {
-    float x;
+    float x;      // posição do tiro (usa float pra andar suave entre os blocos)
     float y;
     int alvo;     // índice do inimigo no vetor "inimigos"
     int dano;     // o dano é copiado da torre na hora do tiro (a torre pode evoluir depois)
@@ -181,13 +181,13 @@ int pontos = 0; // pontuacao da partida (somada por meio de PONTOS_POR_ABATE a c
 
 //ranking sera lido quando o programa for bootado.
 EntradaRanking ranking[MAX_RANKING];
-int totalRanking = 0;
+int totalRanking = 0;            // quantos nomes já estão salvos no ranking
 int posicaoNova = -1;            // onde a partida atual entrou no ranking (-1 = nao entrou)
 bool erroSalvarRanking = false;  // true se nao deu pra escrever o arquivo
 
 // nome sendo digitado na TELA_NOME
 char nomeDigitado[TAM_NOME + 1];
-int tamNome = 0;
+int tamNome = 0;                 // quantas letras já foram digitadas
 
 //+++++++++++++
 //mapa
@@ -198,23 +198,23 @@ int tamNome = 0;
 int **mapa = NULL;
 int larguraMapa = 0;
 int alturaMapa = 0;
-int entradaX = -1;
-int entradaY = -1;
-bool mapaOk = false;
-float espacMapa = ESPAC_MAPA;
-int fontMap = FONT_MAP;
-char mapaAtual[64] = "";
+int entradaX = -1;               // coluna onde os inimigos nascem
+int entradaY = -1;               // linha onde os inimigos nascem
+bool mapaOk = false;             // true se o arquivo do mapa carregou direitinho
+float espacMapa = ESPAC_MAPA;    // tamanho atual (em pixels) de cada quadradinho do mapa
+int fontMap = FONT_MAP;          // tamanho atual da fonte usada nos símbolos do mapa
+char mapaAtual[64] = "";         // guarda o nome do arquivo de mapa carregado agora (ex: "mapa.txt")
 
 //+++++++++++++
 //inimigos
 //+++++++++++++
 
 Inimigo inimigos[MAX_INIMIGOS];
-int criados = 0;   // quantos inimigos já nasceram (não é quantos estão vivos)
+int criados = 0;                 // quantos inimigos já nasceram (não é quantos estão vivos)
 
 TipoInimigo tiposInimigo[TIPOS_INIMIGOS];
 EfeitoMorte efeitosMorte[MAX_EFEITOS];
-float tempoCriacao = 0;
+float tempoCriacao = 0;          // cronômetro pra saber quando nasce o próximo inimigo
 
 //+++++++++++++
 //economia
@@ -228,8 +228,8 @@ int custoGerador = CUSTO_INICIAL_GERADOR;
 
 // um vetor com TODOS os locais de gerador do mapa (preenchido em carregarGeradores)
 Gerador *geradores = NULL;
-int totalGeradores = 0;       // quantos locais de gerador existem no mapa
-int geradoresComprados = 0;   // quantos já foram comprados
+int totalGeradores = 0;          // quantos locais de gerador existem no mapa
+int geradoresComprados = 0;      // quantos já foram comprados
 
 //+++++++++++++
 //torres e tiros
@@ -237,7 +237,7 @@ int geradoresComprados = 0;   // quantos já foram comprados
 
 TipoTorre tiposTorre[TIPOS_TORRE];
 Torre torres[MAX_TORRES];
-int totalTorres = 0;          // quantas torres já foram colocadas
+int totalTorres = 0;             // quantas torres já foram colocadas
 Projetil projeteis[MAX_PROJETEIS];
 int custoTorre = CUSTO_INICIAL_TORRE;
 int custoEvolucao[TIPOS_TORRE] = { 0, CUSTO_INICIAL_EVOLUCAO_1, CUSTO_INICIAL_EVOLUCAO_2 };
@@ -262,6 +262,7 @@ bool fonteCarregada = false;
 // Você pode colocar acentos no texto!!!
 
 void carregarFonte(void) {
+    // lista de lugares onde o jogo procura uma fonte monoespaçada (no Windows ou Linux)
     const char *candidatos[] = {
         "fonte.ttf",
         "C:/Windows/Fonts/DejaVuSansMono.ttf",
@@ -280,6 +281,7 @@ void carregarFonte(void) {
     };
     int qtdFaixas = sizeof(faixas) / sizeof(faixas[0]);
 
+    // junta todos os números dos caracteres dessas 3 faixas numa lista só pro raylib carregar
     static int codepoints[1024];
     int totalCodepoints = 0;
     for (int f = 0; f < qtdFaixas; f++) {
@@ -287,18 +289,21 @@ void carregarFonte(void) {
             codepoints[totalCodepoints++] = c;
     }
 
+    // começa usando a fonte padrão caso nenhum arquivo .ttf da lista exista no computador
     fonte = GetFontDefault();
 
     for (int i = 0; i < total; i++) {
         if (!FileExists(candidatos[i]))
             continue;
 
+        // carrega a fonte já gerando os desenhos de todos os símbolos da lista
         Font f = LoadFontEx(candidatos[i], TAM_ATLAS, codepoints, totalCodepoints);
 
         if (f.texture.id != 0 && f.texture.id != GetFontDefault().texture.id) {
             fonte = f;
             fonteCarregada = true;
 
+            // suaviza a textura da fonte pra ela não ficar serrilhada quando aumenta ou diminui
             GenTextureMipmaps(&fonte.texture);
             SetTextureFilter(fonte.texture, TEXTURE_FILTER_TRILINEAR);
             break;
@@ -325,13 +330,16 @@ int medirTexto(const char *texto, int tamanho) {
 
 // desenha um símbolo espelhado horizontalmente (ex: "♘" virado para a direita)
 void desenharSimboloEspelhado(const char *simbolo, float x, float y, float tamanho, Color cor) {
+    // descobre o código da letra e acha onde o desenho dela tá guardado dentro da textura da fonte
     int bytes = 0;
     int codepoint = GetCodepoint(simbolo, &bytes);
     int index = GetGlyphIndex(fonte, codepoint);
 
+    // pega o recorte original do símbolo e inverte a largura pra espelhar na horizontal
     Rectangle src = fonte.recs[index];
-    src.width = -src.width; // largura negativa espelha a textura na horizontal
+    src.width = -src.width;
 
+    // calcula o tamanho final na tela e ajusta o deslocamento (offset) pra letra não sair torta
     float escala = tamanho / (float)fonte.baseSize;
     Rectangle dest = {
         x + fonte.glyphs[index].offsetX * escala,
@@ -347,8 +355,10 @@ void desenharSimboloEspelhado(const char *simbolo, float x, float y, float taman
 //                                                TAGY-MAPA
 //°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･
 
+// devolve toda a memória usada pelo mapa antigo e pelos geradores antes de carregar outro mapa
 void liberarMapa(void) {
     if (mapa != NULL) {
+        // primeiro libera cada linha do mapa, depois libera o vetor principal de ponteiros
         for (int y = 0; y < alturaMapa; y++)
             free(mapa[y]);
 
@@ -370,16 +380,13 @@ bool carregarMapa(const char *nomeArquivo) {
     liberarMapa();
 
     FILE *arquivo = fopen(nomeArquivo, "r");
-
     if (arquivo == NULL)
         return false;
 
-    char linha[1024];
-    int capLinhas = 0;
-    int *tamanhosLinha = NULL;
+    char linha[1024]; // guarda cada linha lida do arquivo de texto
 
+    // 1a passada: só descobre a largura e a altura do mapa
     while (fgets(linha, sizeof(linha), arquivo) != NULL) {
-
         // tira o \n e \r do final da linha
         int tamanho = (int)strlen(linha);
         while (tamanho > 0 && (linha[tamanho - 1] == '\n' || linha[tamanho - 1] == '\r')) {
@@ -391,39 +398,6 @@ bool carregarMapa(const char *nomeArquivo) {
         if (tamanho == 0)
             continue;
 
-        if (alturaMapa >= capLinhas) {
-            int novaCap = capLinhas == 0 ? 16 : capLinhas * 2;
-            int **novoMapa = realloc(mapa, (size_t)novaCap * sizeof(int *));
-            int *novosTams = realloc(tamanhosLinha, (size_t)novaCap * sizeof(int));
-            if (novoMapa == NULL || novosTams == NULL) {
-                free(novoMapa != NULL ? novoMapa : mapa);
-                free(novosTams != NULL ? novosTams : tamanhosLinha);
-                mapa = NULL;
-                fclose(arquivo);
-                return false;
-            }
-            mapa = novoMapa;
-            tamanhosLinha = novosTams;
-            capLinhas = novaCap;
-        }
-
-        int *linhaMapa = calloc((size_t)tamanho, sizeof(int));
-        if (linhaMapa == NULL) {
-            free(tamanhosLinha);
-            fclose(arquivo);
-            liberarMapa();
-            return false;
-        }
-
-        // precisa fazer essa subtração porque o '0' vale 48 na tabela ASCII e assim por diante
-        for (int x = 0; x < tamanho; x++) {
-            if (linha[x] >= '0' && linha[x] <= '9')
-                linhaMapa[x] = linha[x] - '0';
-        }
-
-        mapa[alturaMapa] = linhaMapa;
-        tamanhosLinha[alturaMapa] = tamanho;
-
         // aqui que vai atualizar a largura do mapa (no começo ela é 0)
         // essa variável é utilizada depois pra criar o caminho e desenhar o mapa
         if (tamanho > larguraMapa)
@@ -433,29 +407,57 @@ bool carregarMapa(const char *nomeArquivo) {
         alturaMapa++;
     }
 
-    fclose(arquivo);
+    if (alturaMapa == 0 || larguraMapa == 0) {
+        fclose(arquivo);
+        return false;
+    }
 
-    // se alguma linha do txt for mais curta que a maior linha, completa com 0 pra evitar leitura fora da memória
+    // cria a matriz do mapa já sabendo o tamanho certinho
+    mapa = calloc((size_t)alturaMapa, sizeof(int *));
+    if (mapa == NULL) {
+        fclose(arquivo);
+        liberarMapa();
+        return false;
+    }
+
     for (int y = 0; y < alturaMapa; y++) {
-        if (tamanhosLinha[y] < larguraMapa) {
-            int *linhaAjustada = realloc(mapa[y], (size_t)larguraMapa * sizeof(int));
-            if (linhaAjustada == NULL) {
-                free(tamanhosLinha);
-                liberarMapa();
-                return false;
-            }
-            for (int x = tamanhosLinha[y]; x < larguraMapa; x++)
-                linhaAjustada[x] = 0;
-            mapa[y] = linhaAjustada;
+        // calloc já preenche tudo com 0 (se alguma linha do txt for mais curta, o resto já fica 0)
+        mapa[y] = calloc((size_t)larguraMapa, sizeof(int));
+        if (mapa[y] == NULL) {
+            fclose(arquivo);
+            liberarMapa();
+            return false;
         }
     }
 
-    free(tamanhosLinha);
+    // 2a passada: volta pro começo do arquivo pra preencher os números no mapa
+    rewind(arquivo);
+
+    int y = 0; // linha atual que está sendo preenchida
+    while (fgets(linha, sizeof(linha), arquivo) != NULL && y < alturaMapa) {
+        int tamanho = (int)strlen(linha);
+        while (tamanho > 0 && (linha[tamanho - 1] == '\n' || linha[tamanho - 1] == '\r')) {
+            linha[tamanho - 1] = '\0';
+            tamanho--;
+        }
+
+        if (tamanho == 0)
+            continue;
+
+        // precisa fazer essa subtração porque o '0' vale 48 na tabela ASCII e assim por diante
+        for (int x = 0; x < tamanho; x++) {
+            if (linha[x] >= '0' && linha[x] <= '9')
+                mapa[y][x] = linha[x] - '0';
+        }
+
+        y++;
+    }
+
+    fclose(arquivo);
 
     // retorna se o mapa existe ou não
     return alturaMapa > 0 && larguraMapa > 0;
 }
-
 // procura a entrada do caminho (o "1" mais à esquerda e mais acima do mapa)
 void encontrarEntrada(void) {
     entradaX = -1;
@@ -463,6 +465,7 @@ void encontrarEntrada(void) {
     if (mapa == NULL || alturaMapa <= 0 || larguraMapa <= 0)
         return;
 
+    // varre coluna por coluna da esquerda pra direita; assim que achar o primeiro 1, salva e para
     for (int x = 0; x < larguraMapa && entradaX == -1; x++) {
         for (int y = 0; y < alturaMapa; y++) {
             if (mapa[y][x] == 1) {
@@ -483,17 +486,23 @@ void carregarGeradores(void) {
     if (mapa == NULL)
         return;
 
-    int cap = 0;
+    int capacidade = 0; // quantos geradores cabem no vetor agora (vai dobrando se precisar)
     for (int y = 0; y < alturaMapa; y++) {
         for (int x = 0; x < larguraMapa; x++) {
             if (mapa[y][x] == 3) {
-                if (totalGeradores >= cap) {
-                    int novaCap = cap == 0 ? 16 : cap * 2;
-                    Gerador *novo = realloc(geradores, (size_t)novaCap * sizeof(Gerador));
+                // se encheu o vetor de geradores, dobra a capacidade antes de guardar o próximo
+                if (totalGeradores >= capacidade) {
+                    int novaCapacidade;
+                    if (capacidade == 0)
+                        novaCapacidade = 16;
+                    else
+                        novaCapacidade = capacidade * 2;
+
+                    Gerador *novo = realloc(geradores, (size_t)novaCapacidade * sizeof(Gerador));
                     if (novo == NULL)
                         return;
                     geradores = novo;
-                    cap = novaCap;
+                    capacidade = novaCapacidade;
                 }
                 geradores[totalGeradores] = (Gerador){ x, y };
                 totalGeradores++;
@@ -501,10 +510,13 @@ void carregarGeradores(void) {
         }
     }
 
+    // se trocou pra um mapa com menos lugares de gerador, ajusta o contador pra não passar do limite
     if (geradoresComprados > totalGeradores)
         geradoresComprados = totalGeradores;
 }
 
+// escolhe o arquivo do mapa conforme a fase:
+// fase 1 até 3 -> mapa.txt | até 6 -> mapa2.txt | a partir daí -> mapa3.txt
 void obterArquivoMapaFase(int faseAtual, char *destino) {
     if (faseAtual <= 3)
         strcpy(destino, "mapa.txt");
@@ -514,6 +526,7 @@ void obterArquivoMapaFase(int faseAtual, char *destino) {
         strcpy(destino, "mapa3.txt");
 }
 
+// diminui o tamanho dos quadradinhos se o mapa for grande demais pra caber na tela
 void atualizarEscalaMapa(void) {
     if (larguraMapa <= 0 || alturaMapa <= 0) {
         espacMapa = (float)ESPAC_MAPA;
@@ -525,14 +538,24 @@ void atualizarEscalaMapa(void) {
     float areaLargura = (float)(PAINEL_X - ORIGEM_X - 95);
     float areaAltura  = (float)(HEIGHT - ORIGEM_Y - 175);
 
+    // vê quanto cada quadradinho pode medir na horizontal e na vertical pra caber na tela
     float escalaX = areaLargura / (float)larguraMapa;
     float escalaY = areaAltura / (float)alturaMapa;
 
-    float menorEscala = (escalaX < escalaY) ? escalaX : escalaY;
+    float menorEscala; // pega o lado mais apertado pra caber inteiro na tela
+    if (escalaX < escalaY)
+        menorEscala = escalaX;
+    else
+        menorEscala = escalaY;
 
     // Mantém o tamanho original (26) quando o mapa cabe; só diminui se for maior que a área
     if (menorEscala < (float)ESPAC_MAPA) {
-        espacMapa = (menorEscala < 6.0f) ? 6.0f : menorEscala;
+        if (menorEscala < 6.0f)
+            espacMapa = 6.0f;
+        else
+            espacMapa = menorEscala;
+
+        // diminui a letra na mesma proporção do quadradinho
         fontMap = (int)floorf(espacMapa * ((float)FONT_MAP / (float)ESPAC_MAPA));
         if (fontMap < 6)
             fontMap = 6;
@@ -542,10 +565,12 @@ void atualizarEscalaMapa(void) {
     }
 }
 
+// carrega o mapa certo da fase (só recarrega se mudou de arquivo ou se forçar = true)
 bool carregarMapaDaFase(int faseAtual, bool forcar) {
     char arquivoAlvo[64];
     obterArquivoMapaFase(faseAtual, arquivoAlvo);
 
+    // se a nova fase usa o mesmo arquivo de mapa que já tá carregado, não precisa ler do disco de novo
     if (!forcar && mapaOk && strcmp(mapaAtual, arquivoAlvo) == 0)
         return true;
 
@@ -556,6 +581,7 @@ bool carregarMapaDaFase(int faseAtual, bool forcar) {
         encontrarEntrada();  // acha onde os inimigos nascem no mapa
         carregarGeradores(); // guarda todos os locais de gerador do mapa
 
+        // limpa as torres do mapa anterior quando muda de cenário
         memset(torres, 0, sizeof(torres));
         totalTorres = 0;
         modoCompra = -1;
@@ -575,14 +601,15 @@ bool PosicaoDoMouse(int *x, int *y) {
     Vector2 mouse = GetMousePosition();
 
     // esse floorf é porque o int traduz -0.5 pra 0 fazendo ler algo fora do mapa como se estivesse no mapa, o floorf faz o -0.5 virar -1.
-    int cx = (int)floorf((mouse.x - ORIGEM_X) / espacMapa);
-    int cy = (int)floorf((mouse.y - ORIGEM_Y) / espacMapa);
+    int coluna = (int)floorf((mouse.x - ORIGEM_X) / espacMapa);
+    int linha  = (int)floorf((mouse.y - ORIGEM_Y) / espacMapa);
 
-    if (cx < 0 || cx >= larguraMapa || cy < 0 || cy >= alturaMapa)
+    // se o mouse estiver fora das bordas do mapa, avisa que não é uma posição válida
+    if (coluna < 0 || coluna >= larguraMapa || linha < 0 || linha >= alturaMapa)
         return false;
 
-    *x = cx;
-    *y = cy;
+    *x = coluna;
+    *y = linha;
     return true;
 }
 
@@ -606,6 +633,7 @@ int sorteiaTipo(void) {
     int disponiveis[TIPOS_INIMIGOS];
     int quantidade = 0;
 
+    // junta numa lista só os inimigos que já liberaram nessa fase
     for (int i = 0; i < TIPOS_INIMIGOS; i++) {
         if (tiposInimigo[i].desbloqueia_em <= fase) {
             disponiveis[quantidade++] = i;
@@ -623,73 +651,84 @@ void criarInimigo(void) {
 
     inimigos[criados].x = entradaX;
     inimigos[criados].y = entradaY;
-    inimigos[criados].antX = -1;
-    inimigos[criados].antY = -1;
+    inimigos[criados].anteriorX = -1; // -1 porque acabou de nascer e ainda não veio de lugar nenhum
+    inimigos[criados].anteriorY = -1;
     inimigos[criados].passos = 0;
     inimigos[criados].tipo = tipo;
     inimigos[criados].vida = (int)ceilf(vidaDaFase(fase) * tiposInimigo[tipo].multiplicador_de_vida);
-    inimigos[criados].intervalo_movimento = 0;
+    inimigos[criados].tempoMovimento = 0;
     inimigos[criados].ativo = true;
 
     criados++;
 }
 
 // anda uma graminha com cada inimigo vivo; fica mais rápido a cada fase (+15% por fase)
+// delta = tempo em segundos que passou desde o último frame
 void moverInimigos(float delta) {
-    const int dx[4] = { 1, -1, 0, 0 };
-    const int dy[4] = { 0, 0, 1, -1 };
+    // os 4 lados vizinhos: direita, esquerda, baixo, cima
+    const int dirX[4] = { 1, -1, 0, 0 };
+    const int dirY[4] = { 0, 0, 1, -1 };
     float aceleracaoFase = 1.0f + (fase - 1) * 0.15f;
 
     for (int i = 0; i < criados; i++) {
         if (!inimigos[i].ativo)
             continue;
 
+        // calcula quanto tempo esse inimigo precisa esperar pra dar o próximo passo (no mínimo 0.07s pra não ficar rápido demais)
         float intervalo = fmaxf(0.07f, tiposInimigo[inimigos[i].tipo].intervalo_mov / aceleracaoFase);
 
-        inimigos[i].intervalo_movimento += delta;
-        if (inimigos[i].intervalo_movimento < intervalo)
+        inimigos[i].tempoMovimento += delta;
+        if (inimigos[i].tempoMovimento < intervalo)
             continue;
-        inimigos[i].intervalo_movimento -= intervalo;
+        inimigos[i].tempoMovimento -= intervalo;
 
-        int opcoesX[4], opcoesY[4], qtd = 0;
+        int opcoesX[4], opcoesY[4];
+        int qtdOpcoes = 0; // quantos caminhos livres existem ao redor desse inimigo
 
+        // olha os 4 vizinhos ao redor do inimigo (direita, esquerda, baixo e cima)
         for (int d = 0; d < 4; d++) {
-            int nx = inimigos[i].x + dx[d];
-            int ny = inimigos[i].y + dy[d];
-            if (nx < 0 || nx >= larguraMapa || ny < 0 || ny >= alturaMapa)
+            int vizinhoX = inimigos[i].x + dirX[d];
+            int vizinhoY = inimigos[i].y + dirY[d];
+            if (vizinhoX < 0 || vizinhoX >= larguraMapa || vizinhoY < 0 || vizinhoY >= alturaMapa)
                 continue;
 
             // verifica se ele tá no castelo e tira vida do castelo equivalente a vida do inimigo
-            if (mapa[ny][nx] == 2) {
+            if (mapa[vizinhoY][vizinhoX] == 2) {
                 inimigos[i].ativo = false;
                 vidas -= inimigos[i].vida;
-                qtd = -1;
+                qtdOpcoes = -1; // marca -1 pra não tentar andar depois de já ter entrado no castelo
                 break;
             }
 
             // guarda os caminhos vizinhos (1) que não sejam a graminha de onde acabou de vir
-            if (mapa[ny][nx] == 1 && !(nx == inimigos[i].antX && ny == inimigos[i].antY)) {
-                opcoesX[qtd] = nx;
-                opcoesY[qtd] = ny;
-                qtd++;
+            if (mapa[vizinhoY][vizinhoX] == 1 && !(vizinhoX == inimigos[i].anteriorX && vizinhoY == inimigos[i].anteriorY)) {
+                opcoesX[qtdOpcoes] = vizinhoX;
+                opcoesY[qtdOpcoes] = vizinhoY;
+                qtdOpcoes++;
             }
         }
 
-        if (qtd > 0) {
-            int escolhido = GetRandomValue(0, qtd - 1);
-            inimigos[i].antX = inimigos[i].x;
-            inimigos[i].antY = inimigos[i].y;
+        if (qtdOpcoes > 0) {
+            // se só tiver 1 caminho livre ele segue reto; se tiver mais de 1 (bifurcação), sorteia pra qual lado vai
+            int escolhido = GetRandomValue(0, qtdOpcoes - 1);
+
+            // salva onde ele tava antes de andar, pro próximo turno saber de onde veio e não voltar
+            inimigos[i].anteriorX = inimigos[i].x;
+            inimigos[i].anteriorY = inimigos[i].y;
+
+            // move o inimigo pra graminha escolhida e conta +1 passo dado
             inimigos[i].x = opcoesX[escolhido];
             inimigos[i].y = opcoesY[escolhido];
             inimigos[i].passos++;
-        } else if (qtd == 0 && inimigos[i].antX != -1) {
+        } else if (qtdOpcoes == 0 && inimigos[i].anteriorX != -1) {
             // chegou no fim de uma bifurcação sem saída: dá meia-volta
+            // usa tempX e tempY pra trocar a posição atual com a anterior sem perder os valores
             int tempX = inimigos[i].x;
             int tempY = inimigos[i].y;
-            inimigos[i].x = inimigos[i].antX;
-            inimigos[i].y = inimigos[i].antY;
-            inimigos[i].antX = tempX;
-            inimigos[i].antY = tempY;
+            inimigos[i].x = inimigos[i].anteriorX;
+            inimigos[i].y = inimigos[i].anteriorY;
+            inimigos[i].anteriorX = tempX;
+            inimigos[i].anteriorY = tempY;
             inimigos[i].passos++;
         }
     }
@@ -716,6 +755,7 @@ void monstruarioTiposInimigos(void) {
 
 // abre uma animação de explosão onde o ataque acertou
 void criarEfeitoMorte(int x, int y, int tipo) {
+    // procura um espaço livre no vetor de explosões e ativa uma nova no ponto (x, y)
     for (int i = 0; i < MAX_EFEITOS; i++) {
         if (!efeitosMorte[i].ativo) {
             efeitosMorte[i] = (EfeitoMorte){ x, y, tipo, 0.0f, 0, true };
@@ -730,6 +770,7 @@ void atualizarEfeitosMorte(float delta) {
         if (!efeitosMorte[i].ativo)
             continue;
 
+        // vai passando pelos 4 símbolos da explosão até terminar e desligar
         efeitosMorte[i].tempo += delta;
         if (efeitosMorte[i].tempo >= TEMPO_QUADRO_MORTE) {
             efeitosMorte[i].tempo -= TEMPO_QUADRO_MORTE;
@@ -771,7 +812,7 @@ bool temLocalGerador(void) {
 }
 
 // serve pra saber se já tem um gerador comprado naquele "+"
-// (usado pra desenhar o G no lugar do +)
+// (usado pra desenhar o ♗ no lugar do +)
 // só olha até geradoresComprados porque o resto do vetor ainda não foi comprado
 bool temGeradorEm(int x, int y) {
     if (geradores == NULL)
@@ -863,6 +904,7 @@ bool podeColocarTorre(int x, int y) {
     if (mapa == NULL || x < 0 || x >= larguraMapa || y < 0 || y >= alturaMapa)
         return false;
 
+    // só aceita múltiplos de 3 pras torres não ficarem coladas nem se sobrepondo
     if (x % 3 != 0 || y % 3 != 0)
         return false;
 
@@ -877,7 +919,7 @@ bool encontrarPosicaoValidaTorre(int cliqueX, int cliqueY, int *saidaX, int *sai
 
     int melhorX = -1;
     int melhorY = -1;
-    int menorDistSq = INT_MAX; // guarda a menor distância ao quadrado pra não precisar ficar calculando raiz
+    int menorDistanciaAoQuadrado = INT_MAX; // guarda a menor distância ao quadrado pra não precisar ficar calculando raiz
 
     // pula de 3 em 3 pra garantir que as torres nunca fiquem grudadas umas nas outras
     for (int y = 0; y < alturaMapa; y += 3) {
@@ -885,12 +927,13 @@ bool encontrarPosicaoValidaTorre(int cliqueX, int cliqueY, int *saidaX, int *sai
             if (!podeColocarTorre(x, y))
                 continue;
 
-            int dx = x - cliqueX;
-            int dy = y - cliqueY;
-            int distSq = dx * dx + dy * dy;
+            int diffX = x - cliqueX;
+            int diffY = y - cliqueY;
+            int distanciaAoQuadrado = diffX * diffX + diffY * diffY;
 
-            if (distSq < menorDistSq) {
-                menorDistSq = distSq;
+            // se achou uma vaga ainda mais perto do mouse, guarda ela como a melhor opção
+            if (distanciaAoQuadrado < menorDistanciaAoQuadrado) {
+                menorDistanciaAoQuadrado = distanciaAoQuadrado;
                 melhorX = x;
                 melhorY = y;
             }
@@ -908,18 +951,20 @@ bool encontrarPosicaoValidaTorre(int cliqueX, int cliqueY, int *saidaX, int *sai
 // acha a torre elegível (tipo == tipoDestino - 1) na posição do mouse ou nos blocos colados ao desenho dela
 bool encontrarTorreParaEvoluir(int cliqueX, int cliqueY, int tipoDestino, int *saidaIndice) {
     int melhor = -1;
-    int menorDistSq = INT_MAX;
+    int menorDistanciaAoQuadrado = INT_MAX;
 
     for (int i = 0; i < totalTorres; i++) {
+        // pula torres que não estão no nível certo pra essa evolução
         if (torres[i].tipo != tipoDestino - 1)
             continue;
 
-        int dx = torres[i].x - cliqueX;
-        int dy = torres[i].y - cliqueY;
-        int distSq = dx * dx + dy * dy;
+        int diffX = torres[i].x - cliqueX;
+        int diffY = torres[i].y - cliqueY;
+        int distanciaAoQuadrado = diffX * diffX + diffY * diffY;
 
-        if (distSq <= 2 && distSq < menorDistSq) {
-            menorDistSq = distSq;
+        // distanciaAoQuadrado <= 2 deixa clicar na torre ou nos quadradinhos encostados nela (1 bloco pro lado ou na diagonal)
+        if (distanciaAoQuadrado <= 2 && distanciaAoQuadrado < menorDistanciaAoQuadrado) {
+            menorDistanciaAoQuadrado = distanciaAoQuadrado;
             melhor = i;
         }
     }
@@ -941,7 +986,7 @@ void colocarTorre(int x, int y) {
 
     moedas -= custoTorre;
     custoTorre = (int)ceilf(custoTorre * MULT_CUSTO_TORRE);
-    modoCompra = -1;
+    modoCompra = -1; // sai do modo de posicionar torre e volta ao normal
 }
 
 // evolui a torre escolhida para o próximo símbolo/ataque e cobra as moedas
@@ -956,13 +1001,14 @@ void evoluirTorre(int indice) {
     torres[indice].tipo = novoTipo;
     moedas -= custoEvolucao[novoTipo];
     custoEvolucao[novoTipo] = (int)ceilf(custoEvolucao[novoTipo] * MULT_CUSTO_EVOLUCAO);
-    modoCompra = -1;
+    modoCompra = -1; // sai do modo de evolução e volta ao normal
 }
 
 // cria um tiro saindo da torre em direção ao inimigo
 void criarProjetil(int torre, int alvo) {
     int tipo = torres[torre].tipo;
 
+    // procura um slot livre no vetor de tiros e dispara a partir da posição da torre
     for (int i = 0; i < MAX_PROJETEIS; i++) {
         if (!projeteis[i].ativo) {
             projeteis[i] = (Projetil){
@@ -981,30 +1027,33 @@ void criarProjetil(int torre, int alvo) {
 // cada torre espera o tempo de recarga e atira no inimigo mais avançado dentro do alcance
 void atacarComTorres(float delta) {
     for (int i = 0; i < totalTorres; i++) {
-        TipoTorre *tt = &tiposTorre[torres[i].tipo];
+        TipoTorre *dadosTorre = &tiposTorre[torres[i].tipo];
         torres[i].tempoAtaque += delta;
 
-        if (torres[i].tempoAtaque < tt->intervaloAtaque)
+        // ainda tá recarregando, não atira nesse frame
+        if (torres[i].tempoAtaque < dadosTorre->intervaloAtaque)
             continue;
 
-        int melhor = -1;
+        int melhorAlvo = -1; // guarda o índice do inimigo mais adiantado dentro do alcance
 
         for (int j = 0; j < criados; j++) {
             if (!inimigos[j].ativo)
                 continue;
 
-            float dx = (float)(inimigos[j].x - torres[i].x);
-            float dy = (float)(inimigos[j].y - torres[i].y);
+            float diffX = (float)(inimigos[j].x - torres[i].x);
+            float diffY = (float)(inimigos[j].y - torres[i].y);
 
-            if (dx * dx + dy * dy <= tt->alcance * tt->alcance) {
-                if (melhor == -1 || inimigos[j].passos > inimigos[melhor].passos) {
-                    melhor = j;
+            // compara distância ao quadrado com alcance ao quadrado (evita usar raiz quadrada todo frame)
+            if (diffX * diffX + diffY * diffY <= dadosTorre->alcance * dadosTorre->alcance) {
+                // entre os inimigos no alcance, escolhe quem já deu mais passos (está mais perto do castelo)
+                if (melhorAlvo == -1 || inimigos[j].passos > inimigos[melhorAlvo].passos) {
+                    melhorAlvo = j;
                 }
             }
         }
-        if (melhor != -1) {
-            criarProjetil(i, melhor);
-            torres[i].tempoAtaque = 0;
+        if (melhorAlvo != -1) {
+            criarProjetil(i, melhorAlvo);
+            torres[i].tempoAtaque = 0; // zera o cronômetro de recarga após atirar
         }
     }
 }
@@ -1017,16 +1066,18 @@ void atualizarProjeteis(float delta) {
 
         int alvo = projeteis[i].alvo;
 
+        // se outra torre matou esse inimigo antes do tiro chegar, cancela o tiro
         if (!inimigos[alvo].ativo) {
             projeteis[i].ativo = false;
             continue;
         }
 
-        float dx = inimigos[alvo].x - projeteis[i].x;
-        float dy = inimigos[alvo].y - projeteis[i].y;
-        float distancia = sqrtf(dx * dx + dy * dy);
+        float diffX = inimigos[alvo].x - projeteis[i].x;
+        float diffY = inimigos[alvo].y - projeteis[i].y;
+        float distancia = sqrtf(diffX * diffX + diffY * diffY);
         float passo = VELOCIDADE_PROJETIL * delta;
 
+        // se o tiro já alcançou o inimigo nesse frame, aplica o dano e faz a explosão
         if (distancia <= passo) {
             inimigos[alvo].vida -= projeteis[i].dano;
             criarEfeitoMorte(inimigos[alvo].x, inimigos[alvo].y, projeteis[i].tipo);
@@ -1041,8 +1092,9 @@ void atualizarProjeteis(float delta) {
             continue;
         }
 
-        projeteis[i].x += (dx / distancia) * passo;
-        projeteis[i].y += (dy / distancia) * passo;
+        // divide diffX e diffY pela distância pra andar na velocidade certinha na direção do inimigo
+        projeteis[i].x += (diffX / distancia) * passo;
+        projeteis[i].y += (diffY / distancia) * passo;
     }
 }
 
@@ -1070,7 +1122,7 @@ void desenharMapa(void) {
         return;
 
     bool casteloDesenhado = false;
-    float escala = espacMapa / (float)ESPAC_MAPA;
+    float escala = espacMapa / (float)ESPAC_MAPA; // proporção caso o mapa tenha sido reduzido pra caber na tela
 
     for (int y = 0; y < alturaMapa; y++) {
         for (int x = 0; x < larguraMapa; x++) {
@@ -1079,6 +1131,7 @@ void desenharMapa(void) {
             const char *simbolo = " ";
             Color cor = DARKGRAY;
 
+            // transforma a posição (x, y) da matriz em pixels na tela
             int pixelX = ORIGEM_X + (int)(x * espacMapa);
             int pixelY = ORIGEM_Y + (int)(y * espacMapa);
 
@@ -1088,12 +1141,14 @@ void desenharMapa(void) {
                 simbolo = "~";
                 cor = GREEN;
             } else if (mapa[y][x] == 2) {
+                // o castelo ocupa vários '2' no txt, mas desenha a arte dele só uma vez (subindo 3 linhas pra alinhar)
                 if (!casteloDesenhado) {
                     desenharCasteloTam(pixelX, pixelY - (fontMap * 3), fontMap, BLUE);
                     casteloDesenhado = true;
                 }
                 continue;
             } else if (mapa[y][x] == 3) {
+                // se já comprou gerador pra esse lugar desenha o bispo dourado, senão desenha o '+' rosa
                 if (temGeradorEm(x, y)) {
                     simbolo = "♗";
                     cor = GOLD;
@@ -1103,17 +1158,18 @@ void desenharMapa(void) {
                     cor = PINK;
                 }
             } else if (idxTorre != -1) {
-                TipoTorre *tt = &tiposTorre[torres[idxTorre].tipo];
-                simbolo = tt->simbolo;
-                cor = tt->corTorre;
-                tam += (int)roundf(tt->variante * escala);
+                TipoTorre *dadosTorre = &tiposTorre[torres[idxTorre].tipo];
+                simbolo = dadosTorre->simbolo;
+                cor = dadosTorre->corTorre;
+                tam += (int)roundf(dadosTorre->variante * escala);
 
                 // mantém as torres maiores centralizadas no mesmo ponto da torre básica
-                int desloc = (int)roundf(((tt->variante - 30) * escala) / 2.0f);
+                int desloc = (int)roundf(((dadosTorre->variante - 30) * escala) / 2.0f);
                 pixelX -= desloc;
                 pixelY -= desloc;
             }
 
+            // se tem inimigo pisando aqui, pula o desenho do chão pra não ficar por cima dele
             if (temInimigoEm(x, y))
                 continue;
 
@@ -1121,23 +1177,24 @@ void desenharMapa(void) {
         }
     }
 
-    int mx, my;
-    if (modoCompra == 0 && PosicaoDoMouse(&mx, &my)) {
-        int vx, vy;
-        if (encontrarPosicaoValidaTorre(mx, my, &vx, &vy)) {
-            Rectangle graminha = {(float)(ORIGEM_X + vx * espacMapa), (float)(ORIGEM_Y + vy * espacMapa), espacMapa, espacMapa};
+    // desenha o quadradinho verde ou vermelho mostrando onde a torre vai ficar ou evoluir
+    int mouseX, mouseY;
+    if (modoCompra == 0 && PosicaoDoMouse(&mouseX, &mouseY)) {
+        int vagaX, vagaY;
+        if (encontrarPosicaoValidaTorre(mouseX, mouseY, &vagaX, &vagaY)) {
+            Rectangle graminha = {(float)(ORIGEM_X + vagaX * espacMapa), (float)(ORIGEM_Y + vagaY * espacMapa), espacMapa, espacMapa};
             DrawRectangleLinesEx(graminha, 2.0f, GREEN);
         } else {
-            Rectangle graminha = {(float)(ORIGEM_X + mx * espacMapa), (float)(ORIGEM_Y + my * espacMapa), espacMapa, espacMapa};
+            Rectangle graminha = {(float)(ORIGEM_X + mouseX * espacMapa), (float)(ORIGEM_Y + mouseY * espacMapa), espacMapa, espacMapa};
             DrawRectangleLinesEx(graminha, 2.0f, RED);
         }
-    } else if ((modoCompra == 1 || modoCompra == 2) && PosicaoDoMouse(&mx, &my)) {
+    } else if ((modoCompra == 1 || modoCompra == 2) && PosicaoDoMouse(&mouseX, &mouseY)) {
         int idxAlvo;
-        if (encontrarTorreParaEvoluir(mx, my, modoCompra, &idxAlvo)) {
+        if (encontrarTorreParaEvoluir(mouseX, mouseY, modoCompra, &idxAlvo)) {
             Rectangle graminha = {(float)(ORIGEM_X + torres[idxAlvo].x * espacMapa), (float)(ORIGEM_Y + torres[idxAlvo].y * espacMapa), espacMapa, espacMapa};
             DrawRectangleLinesEx(graminha, 2.0f, GREEN);
-        } else if (indiceTorreEm(mx, my) != -1) {
-            Rectangle graminha = {(float)(ORIGEM_X + mx * espacMapa), (float)(ORIGEM_Y + my * espacMapa), espacMapa, espacMapa};
+        } else if (indiceTorreEm(mouseX, mouseY) != -1) {
+            Rectangle graminha = {(float)(ORIGEM_X + mouseX * espacMapa), (float)(ORIGEM_Y + mouseY * espacMapa), espacMapa, espacMapa};
             DrawRectangleLinesEx(graminha, 2.0f, RED);
         }
     }
@@ -1150,20 +1207,21 @@ void desenharInimigos(void) {
         if (!inimigos[i].ativo)
             continue;
 
-        TipoInimigo *t = &tiposInimigo[inimigos[i].tipo];
+        TipoInimigo *dadosInimigo = &tiposInimigo[inimigos[i].tipo];
 
-        int tamanho = fontMap + (int)roundf(t->variante * escala);
-        float reduzir = tamanho / 2.0f - espacMapa;
+        int tamanho = fontMap + (int)roundf(dadosInimigo->variante * escala);
+        float reduzir = tamanho / 2.0f - espacMapa; // ajusta o desenho maior pra ficar bem em cima da graminha
 
         float pixelX = (float)ORIGEM_X + inimigos[i].x * espacMapa - reduzir;
         float pixelY = (float)ORIGEM_Y + inimigos[i].y * espacMapa - reduzir - espacMapa;
 
-        bool indoParaEsquerda = (inimigos[i].antX != -1 && inimigos[i].x < inimigos[i].antX);
+        // se o inimigo andou pra esquerda, desenha normal; se tá indo pra direita (ou acabou de nascer), espelha o símbolo
+        bool indoParaEsquerda = (inimigos[i].anteriorX != -1 && inimigos[i].x < inimigos[i].anteriorX);
 
         if (indoParaEsquerda) {
-            desenharTexto(t->simbolo, (int)pixelX, (int)pixelY, tamanho, t->cor);
+            desenharTexto(dadosInimigo->simbolo, (int)pixelX, (int)pixelY, tamanho, dadosInimigo->cor);
         } else {
-            desenharSimboloEspelhado(t->simbolo, pixelX, pixelY, (float)tamanho, t->cor);
+            desenharSimboloEspelhado(dadosInimigo->simbolo, pixelX, pixelY, (float)tamanho, dadosInimigo->cor);
         }
     }
 }
@@ -1173,8 +1231,8 @@ void desenharProjeteis(void) {
         if (!projeteis[i].ativo)
             continue;
 
-        TipoTorre *tt = &tiposTorre[projeteis[i].tipo];
-        desenharTexto(tt->simboloTiro, ORIGEM_X + (int)(projeteis[i].x * espacMapa), ORIGEM_Y + (int)(projeteis[i].y * espacMapa), fontMap, tt->corTiro);
+        TipoTorre *dadosTorre = &tiposTorre[projeteis[i].tipo];
+        desenharTexto(dadosTorre->simboloTiro, ORIGEM_X + (int)(projeteis[i].x * espacMapa), ORIGEM_Y + (int)(projeteis[i].y * espacMapa), fontMap, dadosTorre->corTiro);
     }
 }
 
@@ -1182,18 +1240,18 @@ void desenharProjeteis(void) {
 void desenharEfeitosMorte(void) {
     float escala = espacMapa / (float)ESPAC_MAPA;
     int tamanho = fontMap + (int)roundf(14 * escala);
-    float deslocamento = (tamanho - espacMapa) / 2.0f;
+    float deslocamento = (tamanho - espacMapa) / 2.0f; // centraliza a explosão no quadradinho onde o inimigo levou o tiro
 
     for (int i = 0; i < MAX_EFEITOS; i++) {
         if (!efeitosMorte[i].ativo)
             continue;
 
-        TipoTorre *tt = &tiposTorre[efeitosMorte[i].tipo];
+        TipoTorre *dadosTorre = &tiposTorre[efeitosMorte[i].tipo];
 
         int pixelX = ORIGEM_X + (int)(efeitosMorte[i].x * espacMapa - deslocamento);
         int pixelY = ORIGEM_Y + (int)(efeitosMorte[i].y * espacMapa - deslocamento);
 
-        desenharTexto(tt->explosao[efeitosMorte[i].passo], pixelX, pixelY, tamanho, tt->corExplosao);
+        desenharTexto(dadosTorre->explosao[efeitosMorte[i].passo], pixelX, pixelY, tamanho, dadosTorre->corExplosao);
     }
 }
 
@@ -1206,22 +1264,29 @@ int desenharContador(int x, int y, const char *texto, Color cor) {
     char borda[CONTADOR_LARGURA + 1];
     char meio[CONTADOR_LARGURA + 1];
 
-    for (int i = 0; i < CONTADOR_LARGURA; i++)
-        borda[i] = (i % 2 == 0) ? '-' : ' ';
+    // monta a linha de cima e de baixo da caixinha alternando '-' e espaço ("- - - - -")
+    for (int i = 0; i < CONTADOR_LARGURA; i++) {
+        if (i % 2 == 0)
+            borda[i] = '-';
+        else
+            borda[i] = ' ';
+    }
     borda[CONTADOR_LARGURA] = '\0';
 
+    // monta a linha do meio com '|' nas pontas e espaços no meio
     for (int i = 0; i < CONTADOR_LARGURA; i++)
         meio[i] = ' ';
     meio[0] = '|';
     meio[CONTADOR_LARGURA - 1] = '|';
     meio[CONTADOR_LARGURA] = '\0';
 
-    int interno = CONTADOR_LARGURA - 2;
+    int interno = CONTADOR_LARGURA - 2; // espaço que sobra dentro da caixinha tirando as duas bordas '|'
     int tamanhoTexto = (int)strlen(texto);
     if (tamanhoTexto > interno)
         tamanhoTexto = interno;
-    int inicio = 1 + (interno - tamanhoTexto) / 2;
 
+    // copia o texto bem no centro da linha do meio
+    int inicio = 1 + (interno - tamanhoTexto) / 2;
     memcpy(&meio[inicio], texto, tamanhoTexto);
 
     desenharTexto(borda, x, y, FONT_MENU, cor);
@@ -1234,7 +1299,11 @@ int desenharContador(int x, int y, const char *texto, Color cor) {
 // Desenha os 4 contadores e devolve o y logo abaixo do último
 int desenharContadores(void) {
     int y = PAINEL_Y;
-    int vidasMostradas = (vidas > 0) ? vidas : 0;
+    int vidasMostradas; // evita mostrar número negativo se o último inimigo der mais dano que a vida restante
+    if (vidas > 0)
+        vidasMostradas = vidas;
+    else
+        vidasMostradas = 0;
 
     y += desenharContador(PAINEL_X, y, TextFormat("Vidas: %d", vidasMostradas), PINK);
     y += desenharContador(PAINEL_X, y, TextFormat("Moedas: %d", (int)moedas), GOLD);
@@ -1255,6 +1324,7 @@ void desenharBotaoLargura(int x, int y, int linhas, int larguraChars, const char
     if (larguraChars > 127)
         larguraChars = 127;
 
+    // monta a borda superior/inferior "+====+" e as laterais "|    |"
     memset(borda, '=', (size_t)larguraChars);
     borda[0] = '+';
     borda[larguraChars - 1] = '+';
@@ -1265,10 +1335,17 @@ void desenharBotaoLargura(int x, int y, int linhas, int larguraChars, const char
     meio[larguraChars - 1] = '|';
     meio[larguraChars] = '\0';
 
+    // salva o retângulo clicável do botão pra conferir os cliques do mouse depois
     int larguraBotao = medirTexto(borda, FONT_MENU);
     *area = (Rectangle){ (float)x, (float)y, (float)larguraBotao, (float)(linhas * ALTURA_LINHA) };
 
-    Color corTexto = disponivel ? cor : GRAY;
+    Color corTexto;
+    if (disponivel)
+        corTexto = cor;
+    else
+        corTexto = GRAY;
+
+    // se o jogador tá segurando o clique em cima do botão, preenche o fundo e inverte a cor do texto
     bool apertado = disponivel && IsMouseButtonDown(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(GetMousePosition(), *area);
 
     if (apertado) {
@@ -1278,7 +1355,12 @@ void desenharBotaoLargura(int x, int y, int linhas, int larguraChars, const char
 
     int linhaTexto = linhas / 2;
     for (int i = 0; i < linhas; i++) {
-        const char *conteudo = (i == 0 || i == linhas - 1) ? borda : meio;
+        const char *conteudo;
+        if (i == 0 || i == linhas - 1)
+            conteudo = borda;
+        else
+            conteudo = meio;
+
         desenharTexto(conteudo, x, y + i * ALTURA_LINHA, FONT_MENU, corTexto);
     }
 
@@ -1287,13 +1369,15 @@ void desenharBotaoLargura(int x, int y, int linhas, int larguraChars, const char
 }
 
 void desenharBotoes(int yInicio) {
-    int qtdBotoesPainel = QTD_BOTOES + 1;
+    int qtdBotoesPainel = QTD_BOTOES + 1; // os 3 botões de economia + o botão da torre
     int alturaTotal = PAINEL_FIM - yInicio;
     int gapMinimo = 1;
+
+    // divide o espaço vertical que sobrou no painel direito igualmente entre os 4 botões
     int linhas = (alturaTotal - (qtdBotoesPainel - 1) * gapMinimo) / qtdBotoesPainel / ALTURA_LINHA;
     int gap = (alturaTotal - qtdBotoesPainel * linhas * ALTURA_LINHA) / (qtdBotoesPainel - 1);
 
-    int passo = linhas * ALTURA_LINHA + gap;
+    int passo = linhas * ALTURA_LINHA + gap; // distância vertical do topo de um botão até o topo do próximo
     int y = yInicio;
 
     desenharBotaoLargura(PAINEL_X, y, linhas, BOTAO_LARGURA, TextFormat("CLIQUE: +%d MOEDAS", moedasPorClique), SKYBLUE, true, &botaoClique);
@@ -1302,7 +1386,12 @@ void desenharBotoes(int yInicio) {
     desenharBotaoLargura(PAINEL_X, y, linhas, BOTAO_LARGURA, TextFormat("+CLIQUE: %d", custoUpClique), SKYBLUE, podeComprarUpClique(), &botaoUpClique);
     y += passo;
 
-    const char *textoGerador = temLocalGerador() ? TextFormat("GERADOR: %d", custoGerador) : "GERADOR: LOTADO";
+    const char *textoGerador;
+    if (temLocalGerador())
+        textoGerador = TextFormat("GERADOR: %d", custoGerador);
+    else
+        textoGerador = "GERADOR: LOTADO";
+
     desenharBotaoLargura(PAINEL_X, y, linhas, BOTAO_LARGURA, textoGerador, SKYBLUE, podeComprarGerador(), &botaoGerador);
     y += passo;
 
@@ -1328,6 +1417,7 @@ void desenharBotoesEvoluir(void) {
     int larguraChars = 125;
     char teste[128];
 
+    // vai diminuindo a largura em caracteres até o botão caber certinho sem bater no painel direito
     while (larguraChars > 5) {
         memset(teste, '=', (size_t)larguraChars);
         teste[0] = '+';
@@ -1340,13 +1430,17 @@ void desenharBotoesEvoluir(void) {
         larguraChars--;
     }
 
-    const char *texto1 = (modoCompra == 1)
-        ? TextFormat("CLIQUE NA TORRE %s", tiposTorre[0].simbolo)
-        : TextFormat("EVOLUIR %s: %d", tiposTorre[1].simbolo, custoEvolucao[1]);
+    const char *texto1;
+    if (modoCompra == 1)
+        texto1 = TextFormat("CLIQUE NA TORRE %s", tiposTorre[0].simbolo);
+    else
+        texto1 = TextFormat("EVOLUIR %s: %d", tiposTorre[1].simbolo, custoEvolucao[1]);
 
-    const char *texto2 = (modoCompra == 2)
-        ? TextFormat("CLIQUE NA TORRE %s", tiposTorre[1].simbolo)
-        : TextFormat("EVOLUIR %s: %d", tiposTorre[2].simbolo, custoEvolucao[2]);
+    const char *texto2;
+    if (modoCompra == 2)
+        texto2 = TextFormat("CLIQUE NA TORRE %s", tiposTorre[1].simbolo);
+    else
+        texto2 = TextFormat("EVOLUIR %s: %d", tiposTorre[2].simbolo, custoEvolucao[2]);
 
     desenharBotaoLargura(ORIGEM_X, y1, linhas, larguraChars, texto1, tiposTorre[1].corTorre, modoCompra == 1 || podeEvoluirPara(1), &botaoEvoluir1);
     desenharBotaoLargura(ORIGEM_X, y2, linhas, larguraChars, texto2, tiposTorre[2].corTorre, modoCompra == 2 || podeEvoluirPara(2), &botaoEvoluir2);
@@ -1363,6 +1457,7 @@ bool jogoTerminou(void) {
 
 // volta tudo para o estado inicial (apertando R na tela final)
 void reiniciarJogo(void) {
+    // limpa os vetores de entidades da partida anterior
     memset(inimigos, 0, sizeof(inimigos));
     memset(torres, 0, sizeof(torres));
     memset(projeteis, 0, sizeof(projeteis));
@@ -1406,20 +1501,23 @@ void carregarRanking(void) {
 
     char linha[128];
     while (totalRanking < MAX_RANKING && fgets(linha, sizeof(linha), arq) != NULL) {
-        int p, inicio = 0;
+        int pontosLidos;
+        int inicioNome = 0; // posição na linha onde começa o nome depois dos pontos
 
         linha[strcspn(linha, "\r\n")] = '\0';
 
-        if (sscanf(linha, "%d %n", &p, &inicio) < 1 || inicio == 0 || p < 0)
+        // lê os pontos e usa %n pra descobrir em qual letra começa o nome do jogador
+        if (sscanf(linha, "%d %n", &pontosLidos, &inicioNome) < 1 || inicioNome == 0 || pontosLidos < 0)
             continue;
 
         EntradaRanking nova;
-        nova.pontos = p;
-        strncpy(nova.nome, &linha[inicio], TAM_NOME);
+        nova.pontos = pontosLidos;
+        strncpy(nova.nome, &linha[inicioNome], TAM_NOME);
         nova.nome[TAM_NOME] = '\0';
         if (nova.nome[0] == '\0')
             strcpy(nova.nome, "Anonimo");
 
+        // encaixa na ordem do maior pro menor (empurrando os menores pra baixo)
         int i = totalRanking;
         while (i > 0 && ranking[i - 1].pontos < nova.pontos) {
             ranking[i] = ranking[i - 1];
@@ -1448,15 +1546,23 @@ bool entraNoRanking(int pts) {
     if (pts <= 0)
         return false;
 
+    // entra se ainda não tem 10 pessoas no ranking OU se bateu a pontuação do 10º colocado
     return totalRanking < MAX_RANKING || pts > ranking[totalRanking - 1].pontos;
 }
 
 void inserirNoRanking(const char *nome, int pts) {
+    // acha a posição certa onde essa pontuação deve ficar
     int pos = 0;
     while (pos < totalRanking && ranking[pos].pontos >= pts)
         pos++;
 
-    int fim = (totalRanking < MAX_RANKING) ? totalRanking : MAX_RANKING - 1;
+    int fim;
+    if (totalRanking < MAX_RANKING)
+        fim = totalRanking;
+    else
+        fim = MAX_RANKING - 1;
+
+    // empurra quem ficou atrás uma posição pra baixo pra abrir espaço
     for (int i = fim; i > pos; i--)
         ranking[i] = ranking[i - 1];
 
@@ -1475,26 +1581,33 @@ void iniciarEntradaNome(void) {
     nomeDigitado[0] = '\0';
     tamNome = 0;
 
+    // limpa teclas que ficaram apertadas antes de abrir a tela de nome
     while (GetCharPressed() > 0) { }
 }
 
 void lerNomeDigitado(void) {
-    int c;
-    while ((c = GetCharPressed()) > 0) {
-        if (c >= 32 && c <= 126 && tamNome < TAM_NOME && !(c == ' ' && tamNome == 0)) {
-            nomeDigitado[tamNome++] = (char)c;
+    int tecla;
+    // pega cada letra digitada no teclado (ignora espaço se for a primeira letra)
+    while ((tecla = GetCharPressed()) > 0) {
+        if (tecla >= 32 && tecla <= 126 && tamNome < TAM_NOME && !(tecla == ' ' && tamNome == 0)) {
+            nomeDigitado[tamNome++] = (char)tecla;
             nomeDigitado[tamNome] = '\0';
         }
     }
 
+    // apaga a última letra se apertar Backspace
     if (IsKeyPressed(KEY_BACKSPACE) && tamNome > 0)
         nomeDigitado[--tamNome] = '\0';
 }
 
 void confirmarNome(void) {
-    inserirNoRanking(tamNome > 0 ? nomeDigitado : "Anonimo", pontos);
+    if (tamNome > 0)
+        inserirNoRanking(nomeDigitado, pontos);
+    else
+        inserirNoRanking("Anonimo", pontos);
 }
 
+// decide se após perder vai pra tela de digitar o nome (novo recorde) ou direto pro Game Over
 Tela fimDePartida(void) {
     posicaoNova = -1;
     erroSalvarRanking = false;
@@ -1527,10 +1640,12 @@ void desenharJogo(void) {
 
     desenharTitulo();
 
+    // desenha primeiro a interface (contadores e botões)
     int fimContadores = desenharContadores();
     desenharBotoes(fimContadores + SEPARACAO);
     desenharBotoesEvoluir();
 
+    // depois desenha o cenário e tudo que se mexe em cima dele (nessa ordem pra nada ficar escondido)
     if (mapaOk) {
         desenharMapa();
         desenharInimigos();
@@ -1567,7 +1682,12 @@ void desenharTabelaRanking(int y) {
     }
 
     for (int i = 0; i < totalRanking; i++) {
-        Color cor = (i == posicaoNova) ? GOLD : WHITE;
+        Color cor; // pinta de dourado a linha do recorde que o jogador acabou de fazer
+        if (i == posicaoNova)
+            cor = GOLD;
+        else
+            cor = WHITE;
+
         desenharTextoCentralizado(TextFormat("%2d.  %-*s  %6d", i + 1, TAM_NOME, ranking[i].nome, ranking[i].pontos),
                                   y + 35 + i * 30, 22, cor);
     }
@@ -1582,11 +1702,13 @@ void desenharTelaNome(void) {
     desenharTextoCentralizado(TextFormat("Pontos: %d", pontos), 190, 28, WHITE);
     desenharTextoCentralizado("Digite seu nome:", 270, 24, SKYBLUE);
 
+    // monta a caixinha "[ nome___ ]" preenchendo o espaço vazio com espaços
     char campo[TAM_NOME + 1];
     memset(campo, ' ', TAM_NOME);
     campo[TAM_NOME] = '\0';
     memcpy(campo, nomeDigitado, tamNome);
 
+    // faz o tracinho '_' piscar no final do nome enquanto digita
     if (tamNome < TAM_NOME && ((int)(GetTime() * 2.0)) % 2 == 0)
         campo[tamNome] = '_';
 
@@ -1642,6 +1764,7 @@ void desenharMenuInicial(void) {
 
     desenharTextoCentralizado("Tower Defense", 40, 48, SKYBLUE);
 
+    // centraliza o castelo no meio da tela e desenha a graminha verde logo embaixo dele
     int tamCastelo = 34;
     int larguraCastelo = medirTexto("[_]--'--[_]", tamCastelo);
     int casteloX = (WIDTH - larguraCastelo) / 2;
@@ -1653,6 +1776,7 @@ void desenharMenuInicial(void) {
     desenharTextoCentralizado("Trabalho de LP1", 380, 20, WHITE);
     desenharTextoCentralizado("Aqua, Amandio e João Ricardo.", 408, 20, WHITE);
 
+    // faz o texto piscar usando o tempo do jogo
     if (((int)(GetTime() * 2.0)) % 2 == 0)
         desenharTextoCentralizado("Pressione ENTER para iniciar", 480, 28, GREEN);
 
@@ -1677,28 +1801,31 @@ void proximaFase(void) {
 
 // vê se o jogador clicou em algum botão do painel ou no mapa
 void tratarCliques(void) {
+    // se tá no modo de escolher lugar no mapa (construir ou evoluir torre)
     if (modoCompra != -1) {
+        // ESC ou botão direito cancela e volta ao normal
         if (IsKeyPressed(KEY_ESCAPE) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
             modoCompra = -1;
             return;
         }
 
-        int x, y;
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && PosicaoDoMouse(&x, &y)) {
+        int mouseX, mouseY;
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && PosicaoDoMouse(&mouseX, &mouseY)) {
             if (modoCompra == 0) {
-                int vx, vy;
-                if (encontrarPosicaoValidaTorre(x, y, &vx, &vy))
-                    colocarTorre(vx, vy);
+                int vagaX, vagaY;
+                if (encontrarPosicaoValidaTorre(mouseX, mouseY, &vagaX, &vagaY))
+                    colocarTorre(vagaX, vagaY);
             } else {
-                int idx;
-                if (encontrarTorreParaEvoluir(x, y, modoCompra, &idx))
-                    evoluirTorre(idx);
+                int idxTorre;
+                if (encontrarTorreParaEvoluir(mouseX, mouseY, modoCompra, &idxTorre))
+                    evoluirTorre(idxTorre);
             }
         }
 
         return;
     }
 
+    // fora do modo de compra, só interessa clique esquerdo nos botões da interface
     if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         return;
 
@@ -1711,11 +1838,11 @@ void tratarCliques(void) {
     } else if (CheckCollisionPointRec(mouse, botaoGerador) && podeComprarGerador()) {
         comprarGerador();
     } else if (CheckCollisionPointRec(mouse, botaoTorre) && podeComprarTorre()) {
-        modoCompra = 0;
+        modoCompra = 0; // ativa o modo de escolher onde botar a torre no mapa
     } else if (CheckCollisionPointRec(mouse, botaoEvoluir1) && podeEvoluirPara(1)) {
-        modoCompra = 1;
+        modoCompra = 1; // ativa o modo de escolher qual torre evoluir pra ☦
     } else if (CheckCollisionPointRec(mouse, botaoEvoluir2) && podeEvoluirPara(2)) {
-        modoCompra = 2;
+        modoCompra = 2; // ativa o modo de escolher qual torre evoluir pra ☬
     }
 }
 
@@ -1723,6 +1850,7 @@ void tratarCliques(void) {
 void atualizarJogo(float delta) {
     tratarCliques();
 
+    // soma as moedas automáticas dos geradores
     moedas += rendaPorSegundo * delta;
 
     atualizarEfeitosMorte(delta);
@@ -1730,6 +1858,7 @@ void atualizarJogo(float delta) {
     if (entradaX == -1 || entradaY == -1)
         return;
 
+    // controla o cronômetro pra nascer um novo inimigo (fica mais rápido conforme a fase sobe, até o mínimo de 1.2s)
     float intervaloSpawn = fmaxf(1.2f, INTERVALO_CRIACAO - (fase - 1) * 0.40f);
     tempoCriacao += delta;
     if (tempoCriacao >= intervaloSpawn && criados < MAX_INIMIGOS) {
@@ -1741,6 +1870,7 @@ void atualizarJogo(float delta) {
     atacarComTorres(delta);
     atualizarProjeteis(delta);
 
+    // atingiu a meta de abates da fase: avança pra próxima
     if (pontos >= rankingNecessarioFase(fase)) {
         proximaFase();
     }
@@ -1748,13 +1878,13 @@ void atualizarJogo(float delta) {
 
 //°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･
 //                                              TAGY-MAIN
-//°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･
+//°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･
 
 int main(void) {
     InitWindow(WIDTH, HEIGHT, "oieee");
     SetTargetFPS(60);
 
-    SetExitKey(KEY_NULL);
+    SetExitKey(KEY_NULL); // desliga o fechamento automático no ESC pra poder usar o ESC nos menus
 
     carregarFonte();
     monstruarioTiposInimigos();
@@ -1766,6 +1896,7 @@ int main(void) {
     Tela telaAtual = TELA_MENU;
     bool sair = false;
 
+    // loop principal do jogo: roda 60 vezes por segundo até o jogador fechar a janela ou apertar ESC no menu
     while (!sair && !WindowShouldClose()) {
 
         switch (telaAtual) {
