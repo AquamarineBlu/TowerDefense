@@ -68,6 +68,7 @@
 #define MULT_GANHO_UP_CLIQUE 1.8f
 #define MULT_CUSTO_UP_CLIQUE 1.5f    // a cada compra o próximo upgrade de clique custa isso vezes mais
 #define MOEDAS_POR_ABATE 25          // quanto cada inimigo morto dá
+#define MAX_GERADORES 50             // máximo de locais de gerador no mapa
 #define CUSTO_INICIAL_GERADOR 80
 #define RENDA_GERADOR 3.0f           // moedas por segundo que cada gerador dá
 #define MULT_CUSTO_GERADOR 5.0f      // a cada compra o próximo gerador custa isso vezes mais
@@ -227,7 +228,7 @@ float rendaPorSegundo = 0;
 int custoGerador = CUSTO_INICIAL_GERADOR;
 
 // um vetor com TODOS os locais de gerador do mapa (preenchido em carregarGeradores)
-Gerador *geradores = NULL;
+Gerador geradores[MAX_GERADORES];
 int totalGeradores = 0;          // quantos locais de gerador existem no mapa
 int geradoresComprados = 0;      // quantos já foram comprados
 
@@ -355,7 +356,7 @@ void desenharSimboloEspelhado(const char *simbolo, float x, float y, float taman
 //                                                TAGY-MAPA
 //°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･
 
-// devolve toda a memória usada pelo mapa antigo e pelos geradores antes de carregar outro mapa
+// devolve toda a memória usada pelo mapa antigo antes de carregar outro mapa
 void liberarMapa(void) {
     if (mapa != NULL) {
         // primeiro libera cada linha do mapa, depois libera o vetor principal de ponteiros
@@ -366,8 +367,6 @@ void liberarMapa(void) {
         mapa = NULL;
     }
 
-    free(geradores);
-    geradores = NULL;
     totalGeradores = 0;
 
     larguraMapa = 0;
@@ -458,6 +457,7 @@ bool carregarMapa(const char *nomeArquivo) {
     // retorna se o mapa existe ou não
     return alturaMapa > 0 && larguraMapa > 0;
 }
+
 // procura a entrada do caminho (o "1" mais à esquerda e mais acima do mapa)
 void encontrarEntrada(void) {
     entradaX = -1;
@@ -480,30 +480,13 @@ void encontrarEntrada(void) {
 // lê o mapa UMA vez e guarda todos os locais de gerador no vetor geradores
 // a ordem é de cima pra baixo, da esquerda pra direita
 void carregarGeradores(void) {
-    free(geradores);
-    geradores = NULL;
     totalGeradores = 0;
     if (mapa == NULL)
         return;
 
-    int capacidade = 0; // quantos geradores cabem no vetor agora (vai dobrando se precisar)
     for (int y = 0; y < alturaMapa; y++) {
         for (int x = 0; x < larguraMapa; x++) {
-            if (mapa[y][x] == 3) {
-                // se encheu o vetor de geradores, dobra a capacidade antes de guardar o próximo
-                if (totalGeradores >= capacidade) {
-                    int novaCapacidade;
-                    if (capacidade == 0)
-                        novaCapacidade = 16;
-                    else
-                        novaCapacidade = capacidade * 2;
-
-                    Gerador *novo = realloc(geradores, (size_t)novaCapacidade * sizeof(Gerador));
-                    if (novo == NULL)
-                        return;
-                    geradores = novo;
-                    capacidade = novaCapacidade;
-                }
+            if (mapa[y][x] == 3 && totalGeradores < MAX_GERADORES) {
                 geradores[totalGeradores] = (Gerador){ x, y };
                 totalGeradores++;
             }
@@ -815,9 +798,6 @@ bool temLocalGerador(void) {
 // (usado pra desenhar o ♗ no lugar do +)
 // só olha até geradoresComprados porque o resto do vetor ainda não foi comprado
 bool temGeradorEm(int x, int y) {
-    if (geradores == NULL)
-        return false;
-
     for (int i = 0; i < geradoresComprados && i < totalGeradores; i++) {
         if (geradores[i].x == x && geradores[i].y == y)
             return true;
@@ -874,7 +854,7 @@ bool podeComprarTorre(void) {
     return moedas >= custoTorre && totalTorres < MAX_TORRES;
 }
 
-// devolve o índice da torre nessa graminha, ou -1 se não tiver nenhuma
+// devolve o índice da torre nesse terreno, ou -1 se não tiver nenhuma
 int indiceTorreEm(int x, int y) {
     for (int i = 0; i < totalTorres; i++) {
         if (torres[i].x == x && torres[i].y == y)
@@ -911,7 +891,7 @@ bool podeColocarTorre(int x, int y) {
     return mapa[y][x] == 0 && indiceTorreEm(x, y) == -1;
 }
 
-// procura a graminha livre (múltipla de 3) mais perto de onde o mouse tá apontando
+// procura o terreno livre (múltiplo de 3) mais perto de onde o mouse tá apontando
 // devolve false só se não sobrar nenhum lugar válido no mapa inteiro
 bool encontrarPosicaoValidaTorre(int cliqueX, int cliqueY, int *saidaX, int *saidaY) {
     if (mapa == NULL)
@@ -1117,6 +1097,17 @@ void desenharCasteloTam(int x, int y, int tamanho, Color cor) {
         desenharTexto(castelo[i], x, y + i * tamanho, tamanho, cor);
 }
 
+// desenha o contorno colorido no bloco (x, y) onde a torre vai ser colocada ou evoluída
+void desenharBordaTorre(int x, int y, Color cor) {
+    Rectangle bordaTorre = {
+        (float)(ORIGEM_X + x * espacMapa),
+        (float)(ORIGEM_Y + y * espacMapa),
+        espacMapa,
+        espacMapa
+    };
+    DrawRectangleLinesEx(bordaTorre, 2.0f, cor);
+}
+
 void desenharMapa(void) {
     if (mapa == NULL)
         return;
@@ -1181,22 +1172,16 @@ void desenharMapa(void) {
     int mouseX, mouseY;
     if (modoCompra == 0 && PosicaoDoMouse(&mouseX, &mouseY)) {
         int vagaX, vagaY;
-        if (encontrarPosicaoValidaTorre(mouseX, mouseY, &vagaX, &vagaY)) {
-            Rectangle graminha = {(float)(ORIGEM_X + vagaX * espacMapa), (float)(ORIGEM_Y + vagaY * espacMapa), espacMapa, espacMapa};
-            DrawRectangleLinesEx(graminha, 2.0f, GREEN);
-        } else {
-            Rectangle graminha = {(float)(ORIGEM_X + mouseX * espacMapa), (float)(ORIGEM_Y + mouseY * espacMapa), espacMapa, espacMapa};
-            DrawRectangleLinesEx(graminha, 2.0f, RED);
-        }
+        if (encontrarPosicaoValidaTorre(mouseX, mouseY, &vagaX, &vagaY))
+            desenharBordaTorre(vagaX, vagaY, GREEN);
+        else
+            desenharBordaTorre(mouseX, mouseY, RED);
     } else if ((modoCompra == 1 || modoCompra == 2) && PosicaoDoMouse(&mouseX, &mouseY)) {
         int idxAlvo;
-        if (encontrarTorreParaEvoluir(mouseX, mouseY, modoCompra, &idxAlvo)) {
-            Rectangle graminha = {(float)(ORIGEM_X + torres[idxAlvo].x * espacMapa), (float)(ORIGEM_Y + torres[idxAlvo].y * espacMapa), espacMapa, espacMapa};
-            DrawRectangleLinesEx(graminha, 2.0f, GREEN);
-        } else if (indiceTorreEm(mouseX, mouseY) != -1) {
-            Rectangle graminha = {(float)(ORIGEM_X + mouseX * espacMapa), (float)(ORIGEM_Y + mouseY * espacMapa), espacMapa, espacMapa};
-            DrawRectangleLinesEx(graminha, 2.0f, RED);
-        }
+        if (encontrarTorreParaEvoluir(mouseX, mouseY, modoCompra, &idxAlvo))
+            desenharBordaTorre(torres[idxAlvo].x, torres[idxAlvo].y, GREEN);
+        else if (indiceTorreEm(mouseX, mouseY) != -1)
+            desenharBordaTorre(mouseX, mouseY, RED);
     }
 }
 
@@ -1274,8 +1259,7 @@ int desenharContador(int x, int y, const char *texto, Color cor) {
     borda[CONTADOR_LARGURA] = '\0';
 
     // monta a linha do meio com '|' nas pontas e espaços no meio
-    for (int i = 0; i < CONTADOR_LARGURA; i++)
-        meio[i] = ' ';
+    memset(meio, ' ', CONTADOR_LARGURA);
     meio[0] = '|';
     meio[CONTADOR_LARGURA - 1] = '|';
     meio[CONTADOR_LARGURA] = '\0';
@@ -1414,21 +1398,9 @@ void desenharBotoesEvoluir(void) {
     int y1 = y2 - linhas * ALTURA_LINHA - espacoEntre;
 
     int espacoDisponivel = (PAINEL_X - 25) - ORIGEM_X;
-    int larguraChars = 125;
-    char teste[128];
-
-    // vai diminuindo a largura em caracteres até o botão caber certinho sem bater no painel direito
-    while (larguraChars > 5) {
-        memset(teste, '=', (size_t)larguraChars);
-        teste[0] = '+';
-        teste[larguraChars - 1] = '+';
-        teste[larguraChars] = '\0';
-
-        if (medirTexto(teste, FONT_MENU) <= espacoDisponivel)
-            break;
-
-        larguraChars--;
-    }
+    int larguraChars = espacoDisponivel / medirTexto("=", FONT_MENU);
+    if (larguraChars > 127)
+        larguraChars = 127;
 
     const char *texto1;
     if (modoCompra == 1)
@@ -1709,7 +1681,8 @@ void desenharTelaNome(void) {
     memcpy(campo, nomeDigitado, tamNome);
 
     // faz o tracinho '_' piscar no final do nome enquanto digita
-    if (tamNome < TAM_NOME && ((int)(GetTime() * 2.0)) % 2 == 0)
+    bool cursorVisivel = ((int)(GetTime() * 2.0)) % 2 == 0;
+    if (tamNome < TAM_NOME && cursorVisivel)
         campo[tamNome] = '_';
 
     desenharTextoCentralizado(TextFormat("[ %s ]", campo), 320, 32, GREEN);
@@ -1777,7 +1750,8 @@ void desenharMenuInicial(void) {
     desenharTextoCentralizado("Aqua, Amandio e João Ricardo.", 408, 20, WHITE);
 
     // faz o texto piscar usando o tempo do jogo
-    if (((int)(GetTime() * 2.0)) % 2 == 0)
+    bool textoVisivel = ((int)(GetTime() * 2.0)) % 2 == 0;
+    if (textoVisivel)
         desenharTextoCentralizado("Pressione ENTER para iniciar", 480, 28, GREEN);
 
     desenharTextoCentralizado("TAB para ranking | ESC para sair", 550, 20, GRAY);
