@@ -242,7 +242,7 @@ Projetil projeteis[MAX_PROJETEIS];
 int custoTorre = CUSTO_INICIAL_TORRE;
 int custoEvolucao[TIPOS_TORRE] = { 0, CUSTO_INICIAL_EVOLUCAO_1, CUSTO_INICIAL_EVOLUCAO_2 };
 
-// -1 = normal | 0 = colocando torre nova | 1 = evoluindo para ☦ | 2 = evoluindo para ☬
+// -1 = normal | 0 = colocando torre nova | 1 = evoluindo para segunda torre | 2 = evoluindo para terceira torre
 int modoCompra = -1;
 
 // áreas dos botões (preenchidas dentro de desenharBotaoLargura)
@@ -506,27 +506,12 @@ void carregarGeradores(void) {
 }
 
 void obterArquivoMapaFase(int faseAtual, char *destino) {
-    int indiceMapa = (faseAtual - 1) / 3 + 1;
-    sprintf(destino, "mapa%d.txt", indiceMapa);
-    if (FileExists(destino))
-        return;
-
-    if (indiceMapa == 1 && FileExists("mapa.txt")) {
+    if (faseAtual <= 3)
         strcpy(destino, "mapa.txt");
-        return;
-    }
-
-    for (int i = indiceMapa - 1; i >= 1; i--) {
-        char candidato[64];
-        sprintf(candidato, "mapa%d.txt", i);
-        if (FileExists(candidato)) {
-            strcpy(destino, candidato);
-            return;
-        }
-    }
-
-    if (FileExists("mapa.txt"))
-        strcpy(destino, "mapa.txt");
+    else if (faseAtual <= 6)
+        strcpy(destino, "mapa2.txt");
+    else
+        strcpy(destino, "mapa3.txt");
 }
 
 void atualizarEscalaMapa(void) {
