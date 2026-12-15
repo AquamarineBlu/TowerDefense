@@ -1752,7 +1752,7 @@ void desenharMenuInicial(void) {
 
     ClearBackground(BLACK);
 
-    desenharTextoCentralizado("Tower Defense", 40, 48, SKYBLUE);
+    desenharTextoCentralizado("TERMINAL TEXT TOWERS", 40, 48, SKYBLUE);
 
     // centraliza o castelo no meio da tela e desenha a graminha verde logo embaixo dele
     int tamCastelo = 34;
