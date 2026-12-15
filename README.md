@@ -130,3 +130,22 @@ Além das **100 moedas** ganhas por inimigo abatido, o painel lateral oferece tr
 **Como garantir que funcione em qualquer computador:**
 - O jogo procura primeiro pelo arquivo `fonte.ttf` na mesma pasta do executável (ESSA FONTE É MUITO IMPORTANTE PARA A EXPERIÊNCIA NO JOGO) e, caso não encontre, busca o `DejaVuSansMono.ttf` nas pastas padrão do Windows (`C:/Windows/Fonts/`) ou Linux.
 - Se o computador não tiver essa fonte instalada, baixe o arquivo **`DejaVuSansMono.ttf`**, renomeie-o para **`fonte.ttf`** e coloque-o na pasta raiz do projeto (o `CMakeLists.txt` copia o arquivo automaticamente para a pasta de execução) ou junto do `.exe` ao compartilhar o jogo.
+
+---
+
+## Estrutura do Projeto
+
+- `main.c` — Ponto de entrada e loop principal do jogo
+- `tipos.h` — Definições de constantes, `structs` e `enums` compartilhados
+- `fonte.h` / `fonte.c` — Carregamento da fonte monoespaçada e renderização de texto e símbolos Unicode
+- `mapa.h` / `mapa.c` — Leitura dinâmica dos mapas `.txt`, escala automática e coordenadas do mouse
+- `inimigos.h` / `inimigos.c` — Criação, movimentação, progressão de ondas e efeitos de impacto
+- `economia.h` / `economia.c` — Gerenciamento de moedas, cliques e geradores passivos
+- `torres.h` / `torres.c` — Construção, evolução, mira e projéteis das torres
+- `ranking.h` / `ranking.c` — Leitura, ordenação e gravação do Top 10 em `ranking.txt`
+- `interface.h` / `interface.c` — Desenho do mapa, HUD, botões e telas do jogo
+- `jogo.h` / `jogo.c` — Controle de estado da partida, cliques e transição de fases
+- `CMakeLists.txt` — Configuração de compilação, download da Raylib 5.5 e cópia dos recursos
+- `fonte.ttf` — Fonte monoespaçada (*DejaVu Sans Mono*) para exibição dos caracteres e símbolos
+- `mapa.txt`, `mapa2.txt`, `mapa3.txt` — Matrizes de texto dos mapas das fases
+- `ranking.txt` — Arquivo de persistência do Top 10 pontuações
