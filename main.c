@@ -12,7 +12,7 @@
 //°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･
 
 int main(void) {
-    InitWindow(WIDTH, HEIGHT, "oieee");
+    InitWindow(WIDTH, HEIGHT, "TTT");
     SetTargetFPS(60);
 
     SetExitKey(KEY_NULL); // desliga o fechamento automático no ESC pra poder usar o ESC nos menus
