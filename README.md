@@ -126,3 +126,7 @@ Além das **100 moedas** ganhas por inimigo abatido, o painel lateral oferece tr
 * `ranking.txt` — Arquivo de persistência do Top 10 pontuações
 
 ---
+
+**Como garantir que funcione em qualquer computador:**
+- O jogo procura primeiro pelo arquivo `fonte.ttf` na mesma pasta do executável (ESSA FONTE É MUITO IMPORTANTE PARA A EXPERIÊNCIA NO JOGO) e, caso não encontre, busca o `DejaVuSansMono.ttf` nas pastas padrão do Windows (`C:/Windows/Fonts/`) ou Linux.
+- Se o computador não tiver essa fonte instalada, baixe o arquivo **`DejaVuSansMono.ttf`**, renomeie-o para **`fonte.ttf`** e coloque-o na pasta raiz do projeto (o `CMakeLists.txt` copia o arquivo automaticamente para a pasta de execução) ou junto do `.exe` ao compartilhar o jogo.

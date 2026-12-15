@@ -14,7 +14,24 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(raylib)
 
-add_executable(TowerDefense main.c)
+add_executable(TowerDefense main.c
+        jogo.c
+        jogo.h
+        interface.c
+        interface.h
+        ranking.c
+        ranking.h
+        torres.c
+        torres.h
+        economia.c
+        economia.h
+        inimigos.c
+        inimigos.h
+        mapa.c
+        mapa.h
+        fonte.c
+        fonte.h
+        tipos.h)
 target_link_libraries(TowerDefense PRIVATE raylib)
 
 if(UNIX AND NOT APPLE)
