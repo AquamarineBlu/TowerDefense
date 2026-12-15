@@ -1,5 +1,7 @@
 # TERMINAL TEXT TOWERS
 
+Caso tenha problemas para rodar o jogo no Clion vá em CMakeLists.TXT com o botão direito do mouse e clique em Reload CMake Project, depois é só aguardar um tempo
+
 ## Funcionalidades Implementadas
 
 ### 1. Leitura Dinâmica de Mapas
