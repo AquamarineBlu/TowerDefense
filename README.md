@@ -1,57 +1,5 @@
 # TERMINAL TEXT TOWERS
 
-Jogo de tower defense feito em C com a raylib. Este guia mostra como rodar no CLion (Windows).
-
-## O que precisa ter instalado
-
-- CLion (já traz o CMake e o compilador MinGW)
-- Git (https://git-scm.com/downloads)
-- Internet na primeira vez, pra baixar a raylib
-
-## Passo a passo
-
-**1. Baixar o projeto**
-
-No terminal:
-
-```
-git clone https://github.com/AquamarineBlu/TowerDefense.git
-```
-
-**2. Abrir no CLion**
-
-`File > Open`, escolha o arquivo `CMakeLists.txt` e clique em **Open as Project**.
-
-**3. Esperar o CMake carregar**
-
-Na primeira vez ele baixa a raylib, então pode demorar alguns minutos. Dá pra acompanhar na aba **CMake** (`View > Tool Windows > CMake`).
-
-**4. Rodar**
-
-No canto superior direito, selecione a configuração **TowerDefense** e clique no botão verde ▶.
-
-## Se o CMake ficar travado em "Loading CMake project..."
-
-Isso acontece quando o download da raylib falha ou demora demais. Dá pra resolver baixando ela manualmente:
-
-**1.** Abra o Terminal do CLion (ícone `>_` na barra lateral) e rode:
-
-```
-git clone --depth 1 --branch 5.5 https://github.com/raysan5/raylib.git C:\libs\raylib-5.5
-```
-
-**2.** Vá em `File > Settings > Build, Execution, Deployment > CMake` e, no campo **CMake options**, deixe só isto:
-
-```
--G Ninja -DFETCHCONTENT_SOURCE_DIR_RAYLIB=C:/libs/raylib-5.5
-```
-
-Use barras normais (`/`) no caminho. Se já houver algo como `-DCMAKE_TOOLCHAIN_FILE=...vcpkg...` ou `-DVCPKG_TARGET_TRIPLET=...` nesse campo, apague, o projeto não usa vcpkg.
-
-**3.** Clique em OK e vá em `Tools > CMake > Reset Cache and Reload Project`. Depois é só rodar no ▶ como no passo 4.
-
-
-
 ## Funcionalidades Implementadas
 
 ### 1. Leitura Dinâmica de Mapas
